@@ -142,12 +142,15 @@ def test_docker_prediccion():
 # PRUEBA 5: RED INTERNA
 # ==========================================
 
+
 def test_docker_red_interna():
 
     codigo = (
-        "import requests; "
+        "import os, requests; "
+        "url = os.environ['API_URL']; "
+        "assert url == 'http://proxy:8000'; "
         "r = requests.get("
-        "'http://api:8000/health', timeout=10); "
+        "url + '/health', timeout=20); "
         "r.raise_for_status(); "
         "print(r.json()['status'])"
     )
