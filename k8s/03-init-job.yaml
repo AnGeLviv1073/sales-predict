@@ -1,0 +1,60 @@
+
+apiVersion: batch/v1
+kind: Job
+
+metadata:
+  name: salespredict-init-storage
+  namespace: salespredict
+
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+
+  template:
+
+    metadata:
+      labels:
+        app: salespredict-init-storage
+
+    spec:
+      restartPolicy: Never
+
+      containers:
+
+        - name: init-storage
+
+          image: salespredict-frontend:1.0
+          imagePullPolicy: Never
+
+          command:
+            - python
+            - /opt/init_storage.py
+
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+          volumeMounts:
+
+            - name: sales-data
+              mountPath: /app/data
+
+            - name: sales-models
+              mountPath: /app/models
+
+      volumes:
+
+        - name: sales-data
+
+          persistentVolumeClaim:
+            claimName: salespredict-data-pvc
+
+        - name: sales-models
+
+          persistentVolumeClaim:
+            claimName: salespredict-models-pvc
