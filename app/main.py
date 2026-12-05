@@ -8,12 +8,19 @@ import plotly.express as px
 import streamlit as st
 
 
-# Permitir importaciones desde la raiz del proyecto
+# ==========================================
+# CONFIGURACION DE RUTAS
+# ==========================================
+
 BASE_DIR = Path(__file__).resolve().parents[1]
 
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+
+# ==========================================
+# IMPORTACION DE MODULOS DEL PROYECTO
+# ==========================================
 
 from src.analytics import (
     calcular_kpis,
@@ -29,8 +36,17 @@ from src.data_processing import (
     guardar_resultados,
 )
 
+from src.reports import (
+    generar_csv,
+    generar_excel,
+    generar_json,
+)
 
-# Configuracion de la aplicacion
+
+# ==========================================
+# CONFIGURACION DE STREAMLIT
+# ==========================================
+
 st.set_page_config(
     page_title="SalesPredict",
     page_icon="📊",
@@ -64,10 +80,14 @@ COLORES = [
 ]
 
 
-# Estilos personalizados
+# ==========================================
+# ESTILOS PERSONALIZADOS
+# ==========================================
+
 st.markdown(
     """
     <style>
+
     [data-testid="stMetric"] {
         background-color: rgba(128,128,128,0.07);
         border: 1px solid rgba(128,128,128,0.2);
@@ -83,17 +103,25 @@ st.markdown(
     .block-container {
         padding-top: 2rem;
     }
+
     </style>
     """,
     unsafe_allow_html=True
 )
 
 
+# ==========================================
+# FUNCIONES AUXILIARES
+# ==========================================
+
 def moneda(valor):
+    """Formatea cantidades monetarias."""
+
     return f"${valor:,.2f}"
 
 
 def cargar_dataset():
+    """Carga los datos procesados."""
 
     if "dataset" in st.session_state:
         return st.session_state["dataset"].copy()
@@ -112,6 +140,7 @@ def cargar_dataset():
 
 
 def cargar_reporte():
+    """Carga el reporte de calidad de datos."""
 
     if "reporte" in st.session_state:
         return st.session_state["reporte"]
@@ -123,12 +152,14 @@ def cargar_reporte():
             "r",
             encoding="utf-8"
         ) as archivo:
+
             return json.load(archivo)
 
     return None
 
 
 def mostrar_grafica(fig):
+    """Aplica un formato uniforme a las graficas."""
 
     fig.update_layout(
         height=370,
@@ -148,20 +179,33 @@ def mostrar_grafica(fig):
     )
 
 
+# ==========================================
+# DASHBOARD PRINCIPAL
+# ==========================================
+
 def mostrar_dashboard(df):
 
     st.title("Dashboard de ventas")
 
     st.caption(
-        "Analisis interactivo del rendimiento comercial"
+        "Análisis interactivo del rendimiento comercial"
     )
 
     if df is None or df.empty:
-        st.warning("No hay datos disponibles.")
+
+        st.warning(
+            "No hay datos disponibles. "
+            "Importa un archivo CSV para comenzar."
+        )
+
         return
 
-    # Filtros interactivos
+    # --------------------------------------
+    # FILTROS INTERACTIVOS
+    # --------------------------------------
+
     st.sidebar.divider()
+
     st.sidebar.header("Filtros")
 
     fecha_minima = df["fecha"].min().date()
@@ -180,7 +224,7 @@ def mostrar_dashboard(df):
 
     categorias_seleccionadas = (
         st.sidebar.multiselect(
-            "Categorias",
+            "Categorías",
             options=categorias,
             default=categorias
         )
@@ -199,9 +243,11 @@ def mostrar_dashboard(df):
     )
 
     if len(fechas) != 2:
+
         st.info(
             "Selecciona una fecha inicial y final."
         )
+
         return
 
     filtrado = filtrar_datos(
@@ -218,13 +264,18 @@ def mostrar_dashboard(df):
     )
 
     if filtrado.empty:
+
         st.warning(
             "No existen registros para los filtros "
             "seleccionados."
         )
+
         return
 
-    # Indicadores KPI
+    # --------------------------------------
+    # INDICADORES KPI
+    # --------------------------------------
+
     kpis = calcular_kpis(filtrado)
 
     fila1 = st.columns(3)
@@ -261,11 +312,16 @@ def mostrar_dashboard(df):
         f"{kpis['margen']:.2f}%"
     )
 
-    st.caption("Importes expresados en MXN.")
+    st.caption(
+        "Importes expresados en pesos mexicanos (MXN)."
+    )
 
     st.divider()
 
-    # Grafica 1: linea temporal
+    # --------------------------------------
+    # GRAFICA 1: EVOLUCION MENSUAL
+    # --------------------------------------
+
     mensual = ventas_mensuales(filtrado)
 
     fig1 = px.line(
@@ -273,7 +329,7 @@ def mostrar_dashboard(df):
         x="periodo",
         y="ingresos",
         markers=True,
-        title="Evolucion mensual de ingresos",
+        title="Evolución mensual de ingresos",
         color_discrete_sequence=COLORES,
         labels={
             "periodo": "Mes",
@@ -290,7 +346,10 @@ def mostrar_dashboard(df):
 
     columna1, columna2 = st.columns(2)
 
-    # Grafica 2: barras por categoria
+    # --------------------------------------
+    # GRAFICA 2: INGRESOS POR CATEGORIA
+    # --------------------------------------
+
     with columna1:
 
         categoria = ventas_por_categoria(
@@ -302,19 +361,24 @@ def mostrar_dashboard(df):
             x="categoria",
             y="ingresos",
             color="categoria",
-            title="Ingresos por categoria",
+            title="Ingresos por categoría",
             color_discrete_sequence=COLORES,
             labels={
-                "categoria": "Categoria",
+                "categoria": "Categoría",
                 "ingresos": "Ingresos (MXN)"
             }
         )
 
-        fig2.update_layout(showlegend=False)
+        fig2.update_layout(
+            showlegend=False
+        )
 
         mostrar_grafica(fig2)
 
-    # Grafica 3: dona por sucursal
+    # --------------------------------------
+    # GRAFICA 3: PARTICIPACION POR SUCURSAL
+    # --------------------------------------
+
     with columna2:
 
         sucursal = ventas_por_sucursal(
@@ -326,7 +390,7 @@ def mostrar_dashboard(df):
             names="sucursal",
             values="ingresos",
             hole=0.5,
-            title="Participacion por sucursal",
+            title="Participación por sucursal",
             color_discrete_sequence=COLORES
         )
 
@@ -338,7 +402,10 @@ def mostrar_dashboard(df):
 
     columna3, columna4 = st.columns(2)
 
-    # Grafica 4: dispersion
+    # --------------------------------------
+    # GRAFICA 4: DISPERSION
+    # --------------------------------------
+
     with columna3:
 
         fig4 = px.scatter(
@@ -356,20 +423,23 @@ def mostrar_dashboard(df):
             labels={
                 "precio_unitario": "Precio (MXN)",
                 "unidades_vendidas": "Unidades",
-                "categoria": "Categoria"
+                "categoria": "Categoría"
             }
         )
 
         mostrar_grafica(fig4)
 
-    # Grafica 5: histograma
+    # --------------------------------------
+    # GRAFICA 5: HISTOGRAMA
+    # --------------------------------------
+
     with columna4:
 
         fig5 = px.histogram(
             filtrado,
             x="ingresos",
             nbins=30,
-            title="Distribucion de ingresos",
+            title="Distribución de ingresos",
             color_discrete_sequence=COLORES,
             labels={
                 "ingresos": "Ingresos (MXN)"
@@ -382,7 +452,10 @@ def mostrar_dashboard(df):
 
         mostrar_grafica(fig5)
 
-    # Grafica 6: barras horizontales
+    # --------------------------------------
+    # GRAFICA 6: PRODUCTOS MAS VENDIDOS
+    # --------------------------------------
+
     productos = productos_mas_vendidos(
         filtrado
     )
@@ -392,7 +465,7 @@ def mostrar_dashboard(df):
         x="unidades_vendidas",
         y="producto",
         orientation="h",
-        title="Top 10 productos mas vendidos",
+        title="Top 10 productos más vendidos",
         color="unidades_vendidas",
         color_continuous_scale="Greens",
         labels={
@@ -407,7 +480,10 @@ def mostrar_dashboard(df):
 
     mostrar_grafica(fig6)
 
-    # Tabla de resultados
+    # --------------------------------------
+    # TABLA DE RESULTADOS
+    # --------------------------------------
+
     st.subheader("Detalle de ventas")
 
     st.dataframe(
@@ -416,14 +492,64 @@ def mostrar_dashboard(df):
         hide_index=True
     )
 
+    # --------------------------------------
+    # DESCARGA DE REPORTES
+    # NUEVA FUNCIONALIDAD - PASO 8
+    # --------------------------------------
+
+    st.divider()
+
+    st.subheader("📥 Descargar reportes")
+
+    st.caption(
+        "Los reportes contienen los datos "
+        "correspondientes a los filtros seleccionados."
+    )
+
+    col_csv, col_excel = st.columns(2)
+
+    with col_csv:
+
+        st.download_button(
+            label="Descargar reporte CSV",
+            data=generar_csv(filtrado),
+            file_name="reporte_ventas.csv",
+            mime="text/csv",
+            use_container_width=True,
+            key="descarga_reporte_csv"
+        )
+
+    with col_excel:
+
+        st.download_button(
+            label="Descargar reporte Excel",
+            data=generar_excel(filtrado),
+            file_name="reporte_ventas.xlsx",
+            mime=(
+                "application/vnd.openxmlformats-"
+                "officedocument.spreadsheetml.sheet"
+            ),
+            use_container_width=True,
+            key="descarga_reporte_excel"
+        )
+
+    st.info(
+        f"Los reportes incluyen "
+        f"{len(filtrado):,} registros seleccionados."
+    )
+
+
+# ==========================================
+# IMPORTACION Y PROCESAMIENTO DE DATOS
+# ==========================================
 
 def mostrar_importacion():
 
-    st.title("Importacion de datos")
+    st.title("Importación de datos")
 
     st.write(
         "Carga un archivo CSV de ventas para "
-        "limpiarlo y transformarlo automaticamente."
+        "limpiarlo y transformarlo automáticamente."
     )
 
     archivo = st.file_uploader(
@@ -444,15 +570,19 @@ def mostrar_importacion():
                     "Procesando datos..."
                 ):
 
+                    archivo.seek(0)
+
                     original, procesado, reporte = (
                         procesar_datos(archivo)
                     )
 
                     if procesado.empty:
+
                         st.error(
                             "El archivo no contiene "
-                            "registros validos."
+                            "registros válidos."
                         )
+
                         return
 
                     st.session_state["dataset"] = (
@@ -471,6 +601,13 @@ def mostrar_importacion():
                     "Archivo procesado correctamente."
                 )
 
+                if len(procesado) < 200:
+
+                    st.warning(
+                        "El archivo contiene menos de "
+                        "200 registros válidos."
+                    )
+
             except Exception as error:
 
                 st.error(
@@ -478,12 +615,17 @@ def mostrar_importacion():
                     f"{error}"
                 )
 
+    # --------------------------------------
+    # COMPARACION ORIGINAL Y PROCESADO
+    # --------------------------------------
+
     if "original" in st.session_state:
 
         original = st.session_state["original"]
+
         procesado = st.session_state["dataset"]
 
-        col1, col2 = st.columns(2)
+        col1, col2, col3 = st.columns(3)
 
         col1.metric(
             "Registros originales",
@@ -493,6 +635,11 @@ def mostrar_importacion():
         col2.metric(
             "Registros procesados",
             len(procesado)
+        )
+
+        col3.metric(
+            "Registros eliminados",
+            len(original) - len(procesado)
         )
 
         st.subheader("Datos originales")
@@ -511,34 +658,81 @@ def mostrar_importacion():
             hide_index=True
         )
 
-        if st.button(
-            "Guardar datos procesados"
-        ):
+        # ----------------------------------
+        # DESCARGA DE DATOS LIMPIOS
+        # NUEVA FUNCIONALIDAD - PASO 8
+        # ----------------------------------
 
-            guardar_resultados(
-                procesado,
-                st.session_state["reporte"]
+        st.divider()
+
+        st.subheader("Exportar datos procesados")
+
+        col_descarga, col_guardar = st.columns(2)
+
+        with col_descarga:
+
+            st.download_button(
+                label="Descargar datos limpios",
+                data=generar_csv(procesado),
+                file_name="ventas_limpias.csv",
+                mime="text/csv",
+                use_container_width=True,
+                key="descarga_datos_limpios"
             )
 
-            st.success(
-                "Datos guardados en data/processed/."
-            )
+        with col_guardar:
 
+            if st.button(
+                "Guardar datos procesados",
+                use_container_width=True
+            ):
+
+                guardar_resultados(
+                    procesado,
+                    st.session_state["reporte"]
+                )
+
+                st.success(
+                    "Datos guardados en data/processed/."
+                )
+
+        st.caption(
+            "La opción Guardar datos procesados "
+            "reemplaza el CSV y el reporte JSON "
+            "existentes en data/processed/."
+        )
+
+
+# ==========================================
+# CALIDAD DE DATOS
+# ==========================================
 
 def mostrar_calidad():
 
     st.title("Calidad de datos")
 
+    st.caption(
+        "Evaluación del proceso de limpieza "
+        "y transformación."
+    )
+
     reporte = cargar_reporte()
 
     if reporte is None:
+
         st.warning(
             "No existe un reporte de procesamiento."
         )
+
         return
 
     original = reporte["original"]
+
     procesado = reporte["procesado"]
+
+    # --------------------------------------
+    # INDICADORES DE CALIDAD
+    # --------------------------------------
 
     col1, col2, col3 = st.columns(3)
 
@@ -566,6 +760,10 @@ def mostrar_calidad():
         f"{reporte['porcentaje_conservado']}%"
     )
 
+    # --------------------------------------
+    # TABLA COMPARATIVA
+    # --------------------------------------
+
     comparacion = pd.DataFrame({
         "Indicador": [
             "Registros",
@@ -588,7 +786,7 @@ def mostrar_calidad():
     })
 
     st.subheader(
-        "Comparacion antes y despues"
+        "Comparación antes y después"
     )
 
     st.dataframe(
@@ -596,6 +794,10 @@ def mostrar_calidad():
         use_container_width=True,
         hide_index=True
     )
+
+    # --------------------------------------
+    # GRAFICA DE CALIDAD
+    # --------------------------------------
 
     errores = pd.DataFrame({
         "Indicador": [
@@ -624,7 +826,7 @@ def mostrar_calidad():
         y="Cantidad",
         color="Estado",
         barmode="group",
-        title="Comparacion de calidad de datos",
+        title="Comparación de calidad de datos",
         color_discrete_map={
             "Original": "#F59E0B",
             "Procesado": "#10B981"
@@ -633,21 +835,87 @@ def mostrar_calidad():
 
     mostrar_grafica(fig)
 
+    # --------------------------------------
+    # REPORTE COMPLETO
+    # --------------------------------------
+
     with st.expander(
         "Consultar reporte completo"
     ):
+
         st.json(reporte)
 
+    # --------------------------------------
+    # DESCARGA DEL REPORTE JSON
+    # NUEVA FUNCIONALIDAD - PASO 8
+    # --------------------------------------
 
-# Menu lateral
+    st.divider()
+
+    st.subheader("Exportar reporte de calidad")
+
+    st.download_button(
+        label="Descargar reporte de calidad",
+        data=generar_json(reporte),
+        file_name="reporte_limpieza.json",
+        mime="application/json",
+        use_container_width=True,
+        key="descarga_reporte_calidad"
+    )
+
+
+# ==========================================
+# MACHINE LEARNING
+# PENDIENTE PARA EL PASO 9
+# ==========================================
+
+def mostrar_machine_learning():
+
+    st.title("Machine Learning")
+
+    st.caption(
+        "Entrenamiento y evaluación de modelos "
+        "de aprendizaje automático."
+    )
+
+    st.info(
+        "El módulo de entrenamiento de modelos "
+        "se implementará en la etapa 9."
+    )
+
+
+# ==========================================
+# PREDICCIONES
+# PENDIENTE PARA EL PASO 10
+# ==========================================
+
+def mostrar_predicciones():
+
+    st.title("Predicciones")
+
+    st.caption(
+        "Estimación de unidades vendidas "
+        "mediante aprendizaje automático."
+    )
+
+    st.info(
+        "La interfaz de predicciones se "
+        "implementará en la etapa 10."
+    )
+
+
+# ==========================================
+# MENU LATERAL
+# ==========================================
+
 st.sidebar.title("📊 SalesPredict")
 
 st.sidebar.caption(
-    "Sistema de analisis y prediccion de ventas"
+    "Sistema de análisis y predicción de ventas"
 )
 
 pagina = st.sidebar.radio(
-    "Navegacion",
+    "Navegación",
     [
         "Dashboard",
         "Importar datos",
@@ -658,7 +926,10 @@ pagina = st.sidebar.radio(
 )
 
 
-# Navegacion principal
+# ==========================================
+# NAVEGACION PRINCIPAL
+# ==========================================
+
 if pagina == "Dashboard":
 
     mostrar_dashboard(
@@ -675,25 +946,23 @@ elif pagina == "Calidad de datos":
 
 elif pagina == "Machine Learning":
 
-    st.title("Machine Learning")
-
-    st.info(
-        "El modulo de entrenamiento de modelos "
-        "se implementara en la etapa 9."
-    )
+    mostrar_machine_learning()
 
 elif pagina == "Predicciones":
 
-    st.title("Predicciones")
+    mostrar_predicciones()
 
-    st.info(
-        "La interfaz de predicciones se "
-        "implementara en la etapa 10."
-    )
 
+# ==========================================
+# PIE DEL MENU LATERAL
+# ==========================================
 
 st.sidebar.divider()
 
 st.sidebar.caption(
     "SalesPredict | Proyecto integrador"
+)
+
+st.sidebar.caption(
+    "Python · Streamlit · Plotly"
 )
