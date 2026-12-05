@@ -41,7 +41,7 @@ from src.reports import (
     generar_excel,
     generar_json,
 )
-
+from app.ml_view import mostrar_machine_learning
 
 # ==========================================
 # CONFIGURACION DE STREAMLIT
@@ -864,24 +864,6 @@ def mostrar_calidad():
     )
 
 
-# ==========================================
-# MACHINE LEARNING
-# PENDIENTE PARA EL PASO 9
-# ==========================================
-
-def mostrar_machine_learning():
-
-    st.title("Machine Learning")
-
-    st.caption(
-        "Entrenamiento y evaluación de modelos "
-        "de aprendizaje automático."
-    )
-
-    st.info(
-        "El módulo de entrenamiento de modelos "
-        "se implementará en la etapa 9."
-    )
 
 
 # ==========================================
