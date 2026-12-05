@@ -1,0 +1,109 @@
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: salespredict-frontend
+  namespace: salespredict
+
+  labels:
+    app: salespredict-frontend
+
+spec:
+  replicas: 1
+
+  revisionHistoryLimit: 3
+
+  strategy:
+    type: Recreate
+
+  selector:
+    matchLabels:
+      app: salespredict-frontend
+
+  template:
+
+    metadata:
+      labels:
+        app: salespredict-frontend
+
+    spec:
+
+      containers:
+
+        - name: frontend
+
+          image: salespredict-frontend:1.0
+          imagePullPolicy: Never
+
+          ports:
+
+            - name: http
+              containerPort: 8501
+              protocol: TCP
+
+          envFrom:
+
+            - configMapRef:
+                name: salespredict-config
+
+          resources:
+
+            requests:
+              cpu: "200m"
+              memory: "512Mi"
+
+            limits:
+              cpu: "1000m"
+              memory: "2Gi"
+
+          startupProbe:
+
+            httpGet:
+              path: /_stcore/health
+              port: http
+
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 30
+
+          readinessProbe:
+
+            httpGet:
+              path: /_stcore/health
+              port: http
+
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          livenessProbe:
+
+            httpGet:
+              path: /_stcore/health
+              port: http
+
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          volumeMounts:
+
+            - name: sales-data
+              mountPath: /app/data
+
+            - name: sales-models
+              mountPath: /app/models
+              readOnly: true
+
+      volumes:
+
+        - name: sales-data
+
+          persistentVolumeClaim:
+            claimName: salespredict-data-pvc
+
+        - name: sales-models
+
+          persistentVolumeClaim:
+            claimName: salespredict-models-pvc

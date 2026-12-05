@@ -1,0 +1,23 @@
+
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: salespredict-frontend
+  namespace: salespredict
+
+  labels:
+    app: salespredict-frontend
+
+spec:
+  type: ClusterIP
+
+  selector:
+    app: salespredict-frontend
+
+  ports:
+
+    - name: http
+      protocol: TCP
+      port: 8501
+      targetPort: http

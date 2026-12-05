@@ -1,0 +1,23 @@
+
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: salespredict-api
+  namespace: salespredict
+
+  labels:
+    app: salespredict-api
+
+spec:
+  type: ClusterIP
+
+  selector:
+    app: salespredict-api
+
+  ports:
+
+    - name: http
+      protocol: TCP
+      port: 8000
+      targetPort: http
