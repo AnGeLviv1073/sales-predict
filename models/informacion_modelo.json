@@ -1,0 +1,30 @@
+{
+    "mejor_modelo": "Gradient Boosting",
+    "variable_objetivo": "unidades_vendidas",
+    "variables_entrada": [
+        "producto",
+        "categoria",
+        "sucursal",
+        "precio_unitario",
+        "costo_unitario",
+        "descuento",
+        "promocion",
+        "stock_disponible",
+        "mes",
+        "dia_semana"
+    ],
+    "registros_totales": 1440,
+    "registros_entrenamiento": 1152,
+    "registros_prueba": 288,
+    "particiones_validacion": 5,
+    "criterio_seleccion": "Menor RMSE de validacion cruzada",
+    "metricas_prueba": {
+        "MAE": 1.8327182033013594,
+        "RMSE": 2.454636011788239,
+        "R2": 0.89946104334965
+    },
+    "semilla": 42,
+    "fecha_entrenamiento": "2026-12-05T01:23:40.868377+00:00",
+    "origen_datos": "ventas_original.csv",
+    "datos_sinteticos": true
+}
