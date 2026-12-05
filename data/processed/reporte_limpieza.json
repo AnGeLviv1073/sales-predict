@@ -1,0 +1,52 @@
+{
+    "original": {
+        "registros": 1530,
+        "columnas": 11,
+        "duplicados": 30,
+        "valores_nulos": 30,
+        "nulos_por_columna": {
+            "id_venta": 0,
+            "fecha": 0,
+            "producto": 0,
+            "categoria": 0,
+            "sucursal": 15,
+            "precio_unitario": 15,
+            "costo_unitario": 0,
+            "descuento": 0,
+            "promocion": 0,
+            "unidades_vendidas": 0,
+            "stock_disponible": 0
+        }
+    },
+    "procesado": {
+        "registros": 1455,
+        "columnas": 21,
+        "duplicados": 0,
+        "valores_nulos": 0,
+        "nulos_por_columna": {
+            "id_venta": 0,
+            "fecha": 0,
+            "producto": 0,
+            "categoria": 0,
+            "sucursal": 0,
+            "precio_unitario": 0,
+            "costo_unitario": 0,
+            "descuento": 0,
+            "promocion": 0,
+            "unidades_vendidas": 0,
+            "stock_disponible": 0,
+            "precio_final": 0,
+            "ingresos": 0,
+            "costo_total": 0,
+            "ganancia": 0,
+            "margen_ganancia": 0,
+            "anio": 0,
+            "mes": 0,
+            "dia_semana": 0,
+            "fin_semana": 0,
+            "stock_restante": 0
+        }
+    },
+    "registros_eliminados": 75,
+    "porcentaje_conservado": 95.1
+}
