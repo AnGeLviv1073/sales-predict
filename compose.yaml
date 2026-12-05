@@ -47,8 +47,8 @@ services:
     environment:
       PYTHONUNBUFFERED: "1"
 
-    ports:
-      - "127.0.0.1:8000:8000"
+    expose:
+      - "8000"
 
     volumes:
       - sales_models:/app/models:ro
@@ -56,6 +56,34 @@ services:
     depends_on:
       init-storage:
         condition: service_completed_successfully
+
+    deploy:
+      replicas: 2
+
+    restart: unless-stopped
+
+    networks:
+      - sales_network
+
+
+  # ========================================
+  # BALANCEADOR DE CARGA NGINX
+  # ========================================
+
+  proxy:
+
+    image: salespredict-nginx:1.0
+
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.nginx
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    depends_on:
+      api:
+        condition: service_healthy
 
     restart: unless-stopped
 
@@ -72,7 +100,7 @@ services:
     image: salespredict-frontend:1.0
 
     environment:
-      API_URL: http://api:8000
+      API_URL: http://proxy:8000
       ALLOW_MODEL_TRAINING: "false"
 
     ports:
@@ -86,7 +114,7 @@ services:
       init-storage:
         condition: service_completed_successfully
 
-      api:
+      proxy:
         condition: service_healthy
 
     restart: unless-stopped
