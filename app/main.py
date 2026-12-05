@@ -42,6 +42,7 @@ from src.reports import (
     generar_json,
 )
 from app.ml_view import mostrar_machine_learning
+from app.prediction_view import mostrar_predicciones
 
 # ==========================================
 # CONFIGURACION DE STREAMLIT
@@ -871,19 +872,6 @@ def mostrar_calidad():
 # PENDIENTE PARA EL PASO 10
 # ==========================================
 
-def mostrar_predicciones():
-
-    st.title("Predicciones")
-
-    st.caption(
-        "Estimación de unidades vendidas "
-        "mediante aprendizaje automático."
-    )
-
-    st.info(
-        "La interfaz de predicciones se "
-        "implementará en la etapa 10."
-    )
 
 
 # ==========================================
