@@ -1,0 +1,93 @@
+
+# ==========================================
+# IMAGEN BASE
+# ==========================================
+
+FROM python:3.11-slim
+
+
+# ==========================================
+# VARIABLES DE ENTORNO
+# ==========================================
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app \
+    API_URL=http://api:8000 \
+    ALLOW_MODEL_TRAINING=false
+
+
+# ==========================================
+# DIRECTORIO DE TRABAJO
+# ==========================================
+
+WORKDIR /app
+
+
+# ==========================================
+# DEPENDENCIAS DEL SISTEMA
+# ==========================================
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+
+# ==========================================
+# DEPENDENCIAS DE PYTHON
+# ==========================================
+
+COPY requirements.txt .
+
+RUN python -m pip install --no-cache-dir \
+    -r requirements.txt
+
+
+# ==========================================
+# CODIGO FUENTE
+# ==========================================
+
+COPY app/ ./app/
+COPY src/ ./src/
+COPY .streamlit/ ./.streamlit/
+
+
+# ==========================================
+# ARCHIVOS INICIALES
+# ==========================================
+
+COPY data/ ./data/
+COPY models/ ./models/
+
+COPY data/ /seed/data/
+COPY models/ /seed/models/
+
+COPY docker/init_storage.py /opt/init_storage.py
+
+
+# ==========================================
+# PUERTO DEL FRONTEND
+# ==========================================
+
+EXPOSE 8501
+
+
+# ==========================================
+# COMPROBACION DE SALUD
+# ==========================================
+
+HEALTHCHECK --interval=30s --timeout=5s \
+    --start-period=30s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3).read()"]
+
+
+# ==========================================
+# EJECUCION DE STREAMLIT
+# ==========================================
+
+CMD ["python", "-m", "streamlit", "run", \
+     "app/main.py", \
+     "--server.address=0.0.0.0", \
+     "--server.port=8501", \
+     "--server.headless=true"]
