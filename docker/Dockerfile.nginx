@@ -1,0 +1,37 @@
+
+# ==========================================
+# IMAGEN BASE
+# ==========================================
+
+FROM nginx:1.28-alpine
+
+
+# ==========================================
+# CONFIGURACION PERSONALIZADA
+# ==========================================
+
+COPY docker/nginx.conf /etc/nginx/nginx.conf
+
+
+# ==========================================
+# PUERTO DEL BALANCEADOR
+# ==========================================
+
+EXPOSE 8000
+
+
+# ==========================================
+# COMPROBACION DE SALUD
+# ==========================================
+
+HEALTHCHECK --interval=15s --timeout=5s \
+    --start-period=10s --retries=3 \
+    CMD wget -q -O /dev/null \
+    http://127.0.0.1:8000/nginx-health || exit 1
+
+
+# ==========================================
+# EJECUCION DE NGINX
+# ==========================================
+
+CMD ["nginx", "-g", "daemon off;"]
