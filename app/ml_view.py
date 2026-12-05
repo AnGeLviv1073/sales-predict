@@ -1,4 +1,5 @@
 
+import os
 import json
 
 import pandas as pd
@@ -15,69 +16,88 @@ from src.machine_learning import (
 )
 
 
+# ==========================================
+# CONFIGURACION DEL ENTORNO
+# ==========================================
+
+ALLOW_MODEL_TRAINING = (
+    os.getenv(
+        "ALLOW_MODEL_TRAINING",
+        "true",
+    ).strip().lower() == "true"
+)
+
+
+# ==========================================
+# INTERFAZ DE MACHINE LEARNING
+# ==========================================
+
 def mostrar_machine_learning():
 
     st.title("Machine Learning")
 
     st.caption(
-        "Entrenamiento, comparación y selección "
-        "automática de modelos de regresión."
+        "Entrenamiento, comparacion y seleccion "
+        "automatica de modelos predictivos."
     )
 
     st.info(
-        "Variable objetivo: unidades vendidas. "
-        "El entrenamiento utiliza el dataset "
-        "original de ventas del proyecto."
+        "El entrenamiento utiliza el conjunto "
+        "de datos original de SalesPredict."
     )
 
     # ======================================
-    # ALGORITMOS DISPONIBLES
+    # INFORMACION GENERAL
     # ======================================
 
     col1, col2, col3 = st.columns(3)
 
-    col1.metric(
-        "Algoritmos",
-        3
-    )
+    col1.metric("Algoritmos", 3)
 
-    col2.metric(
-        "Entrenamiento",
-        "80%"
-    )
+    col2.metric("Entrenamiento", "80%")
 
-    col3.metric(
-        "Prueba",
-        "20%"
-    )
+    col3.metric("Prueba", "20%")
 
-    st.write(
-        "Modelos disponibles:"
-    )
+    st.subheader("Algoritmos implementados")
 
     st.markdown(
         """
-        - Linear Regression
-        - Random Forest
-        - Gradient Boosting
+        - **Linear Regression**
+        - **Random Forest**
+        - **Gradient Boosting**
         """
     )
 
+    st.divider()
+
     # ======================================
-    # ENTRENAMIENTO
+    # CONFIGURACION DE ENTRENAMIENTO
+    # ======================================
+
+    if not ALLOW_MODEL_TRAINING:
+
+        st.info(
+            "El entrenamiento esta desactivado "
+            "en el entorno Docker. Se utiliza "
+            "el modelo previamente entrenado "
+            "para evitar modificaciones concurrentes."
+        )
+
+    # ======================================
+    # ENTRENAMIENTO DE MODELOS
     # ======================================
 
     if st.button(
         "Entrenar y comparar modelos",
         type="primary",
-        use_container_width=True
-    ):
+        use_container_width=True,
+        disabled=not ALLOW_MODEL_TRAINING,
+    ) and ALLOW_MODEL_TRAINING:
 
         try:
 
             with st.spinner(
-                "Entrenando los tres algoritmos. "
-                "Espera un momento..."
+                "Entrenando y comparando modelos..."
             ):
 
                 entrenar_modelos()
@@ -89,51 +109,87 @@ def mostrar_machine_learning():
         except Exception as error:
 
             st.error(
-                f"Error de entrenamiento: {error}"
+                f"Error durante el entrenamiento: {error}"
             )
 
             return
 
     # ======================================
-    # CARGA DE RESULTADOS
+    # VERIFICACION DE ARCHIVOS
     # ======================================
 
-    archivos = [
+    archivos_requeridos = [
         MODEL_PATH,
         METRICS_PATH,
         INFO_PATH,
-        PREDICTIONS_PATH
+        PREDICTIONS_PATH,
     ]
 
-    if not all(
-        ruta.exists()
-        for ruta in archivos
-    ):
+    archivos_faltantes = [
+        archivo.name
+        for archivo in archivos_requeridos
+        if not archivo.exists()
+    ]
+
+    if archivos_faltantes:
 
         st.warning(
-            "Todavía no existe un entrenamiento "
-            "completo. Presiona el botón para comenzar."
+            "No se encontraron todos los archivos "
+            "del modelo entrenado."
         )
+
+        st.write(
+            "Archivos faltantes:",
+            archivos_faltantes,
+        )
+
+        if ALLOW_MODEL_TRAINING:
+
+            st.info(
+                "Presiona el boton de entrenamiento "
+                "para generar los archivos."
+            )
+
+        else:
+
+            st.error(
+                "Verifica la inicializacion del "
+                "volumen persistente de modelos."
+            )
 
         return
 
-    metricas = pd.read_csv(
-        METRICS_PATH,
-        encoding="utf-8-sig"
-    )
+    # ======================================
+    # CARGAR RESULTADOS
+    # ======================================
 
-    predicciones = pd.read_csv(
-        PREDICTIONS_PATH,
-        encoding="utf-8-sig"
-    )
+    try:
 
-    with open(
-        INFO_PATH,
-        "r",
-        encoding="utf-8"
-    ) as archivo:
+        metricas = pd.read_csv(
+            METRICS_PATH,
+            encoding="utf-8-sig",
+        )
 
-        informacion = json.load(archivo)
+        predicciones = pd.read_csv(
+            PREDICTIONS_PATH,
+            encoding="utf-8-sig",
+        )
+
+        with open(
+            INFO_PATH,
+            "r",
+            encoding="utf-8",
+        ) as archivo:
+
+            informacion = json.load(archivo)
+
+    except Exception as error:
+
+        st.error(
+            f"No fue posible cargar los resultados: {error}"
+        )
+
+        return
 
     # ======================================
     # MEJOR MODELO
@@ -143,213 +199,242 @@ def mostrar_machine_learning():
 
     st.subheader("Modelo seleccionado")
 
+    mejor_modelo = informacion["mejor_modelo"]
+
     st.success(
-        informacion["mejor_modelo"]
+        f"Mejor modelo: {mejor_modelo}"
     )
 
     st.caption(
-        "Criterio de selección: menor RMSE "
-        "de validación cruzada."
+        "Criterio de seleccion: "
+        f"{informacion['criterio_seleccion']}"
     )
 
-    mejor = informacion["metricas_prueba"]
+    metricas_prueba = informacion["metricas_prueba"]
 
     col1, col2, col3 = st.columns(3)
 
     col1.metric(
         "MAE",
-        f"{mejor['MAE']:.4f}"
+        f"{metricas_prueba['MAE']:.4f}",
     )
 
     col2.metric(
         "RMSE",
-        f"{mejor['RMSE']:.4f}"
+        f"{metricas_prueba['RMSE']:.4f}",
     )
 
     col3.metric(
         "R²",
-        f"{mejor['R2']:.4f}"
+        f"{metricas_prueba['R2']:.4f}",
     )
 
-    col4, col5, col6 = st.columns(3)
+    # ======================================
+    # DISTRIBUCION DE DATOS
+    # ======================================
 
-    col4.metric(
+    st.subheader("Distribucion de los datos")
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric(
         "Registros totales",
-        informacion["registros_totales"]
+        f"{informacion['registros_totales']:,}",
     )
 
-    col5.metric(
-        "Entrenamiento",
-        informacion["registros_entrenamiento"]
+    col2.metric(
+        "Registros de entrenamiento",
+        f"{informacion['registros_entrenamiento']:,}",
     )
 
-    col6.metric(
-        "Prueba",
-        informacion["registros_prueba"]
+    col3.metric(
+        "Registros de prueba",
+        f"{informacion['registros_prueba']:,}",
     )
 
     # ======================================
     # TABLA COMPARATIVA
     # ======================================
 
-    st.subheader("Comparación de algoritmos")
+    st.divider()
+
+    st.subheader("Comparacion de modelos")
 
     st.dataframe(
         metricas.round(4),
         use_container_width=True,
-        hide_index=True
+        hide_index=True,
     )
 
     # ======================================
-    # GRAFICA 1: RMSE DE VALIDACION
+    # GRAFICA 1: VALIDACION CRUZADA
     # ======================================
 
-    fig1 = px.bar(
+    figura_cv = px.bar(
         metricas,
         x="Modelo",
         y="RMSE_CV",
-        color="Modelo",
         error_y="Desviacion_CV",
-        title="RMSE de validación cruzada",
-        color_discrete_sequence=[
-            "#10B981",
-            "#3B82F6",
-            "#8B5CF6"
-        ]
+        color="Modelo",
+        title="RMSE de validacion cruzada",
+        labels={
+            "RMSE_CV": "RMSE promedio",
+            "Modelo": "Algoritmo",
+        },
     )
 
-    fig1.update_layout(
-        showlegend=False
-    )
-
-    st.plotly_chart(
-        fig1,
-        use_container_width=True
+    figura_cv.update_layout(
+        height=400,
+        showlegend=False,
     )
 
     # ======================================
-    # GRAFICA 2: COMPARACION DE ERRORES
+    # GRAFICA 2: MAE Y RMSE
     # ======================================
 
-    errores = metricas.melt(
-        id_vars="Modelo",
-        value_vars=["MAE", "RMSE"],
-        var_name="Metrica",
-        value_name="Error"
-    )
-
-    fig2 = px.bar(
-        errores,
-        x="Modelo",
-        y="Error",
-        color="Metrica",
-        barmode="group",
-        title="Comparación de errores en prueba",
-        color_discrete_sequence=[
-            "#10B981",
-            "#F59E0B"
-        ]
-    )
-
-    st.plotly_chart(
-        fig2,
-        use_container_width=True
-    )
-
-    # ======================================
-    # GRAFICA 3: COEFICIENTE R2
-    # ======================================
-
-    fig3 = px.bar(
+    figura_errores = px.bar(
         metricas,
         x="Modelo",
-        y="R2",
-        color="Modelo",
-        title="Coeficiente de determinación R²"
+        y=["MAE", "RMSE"],
+        barmode="group",
+        title="Comparacion de errores de prediccion",
+        labels={
+            "value": "Error",
+            "variable": "Metrica",
+            "Modelo": "Algoritmo",
+        },
     )
 
-    fig3.update_layout(
-        showlegend=False
-    )
-
-    st.plotly_chart(
-        fig3,
-        use_container_width=True
-    )
-
-    # ======================================
-    # GRAFICA 4: REAL VS PREDICCION
-    # ======================================
-
-    fig4 = px.scatter(
-        predicciones,
-        x="Real",
-        y="Prediccion",
-        title="Valores reales vs. predicciones",
-        color_discrete_sequence=["#10B981"],
-        opacity=0.65
-    )
-
-    minimo = min(
-        predicciones["Real"].min(),
-        predicciones["Prediccion"].min()
-    )
-
-    maximo = max(
-        predicciones["Real"].max(),
-        predicciones["Prediccion"].max()
-    )
-
-    fig4.add_trace(
-        go.Scatter(
-            x=[minimo, maximo],
-            y=[minimo, maximo],
-            mode="lines",
-            name="Predicción perfecta",
-            line=dict(
-                color="#F59E0B",
-                dash="dash"
-            )
-        )
-    )
-
-    st.plotly_chart(
-        fig4,
-        use_container_width=True
-    )
-
-    # ======================================
-    # DETALLE DE PREDICCIONES
-    # ======================================
-
-    st.subheader(
-        "Resultados del conjunto de prueba"
-    )
-
-    st.dataframe(
-        predicciones.round(4),
-        use_container_width=True,
-        hide_index=True
-    )
-
-    # ======================================
-    # DESCARGAS
-    # ======================================
-
-    st.subheader(
-        "Descargar resultados de entrenamiento"
+    figura_errores.update_layout(
+        height=400,
     )
 
     col1, col2 = st.columns(2)
 
     with col1:
 
+        st.plotly_chart(
+            figura_cv,
+            use_container_width=True,
+        )
+
+    with col2:
+
+        st.plotly_chart(
+            figura_errores,
+            use_container_width=True,
+        )
+
+    # ======================================
+    # GRAFICA 3: COEFICIENTE R2
+    # ======================================
+
+    figura_r2 = px.bar(
+        metricas,
+        x="Modelo",
+        y="R2",
+        color="Modelo",
+        title="Coeficiente de determinacion R²",
+        labels={
+            "R2": "R²",
+            "Modelo": "Algoritmo",
+        },
+    )
+
+    figura_r2.update_layout(
+        height=400,
+        showlegend=False,
+    )
+
+    # ======================================
+    # GRAFICA 4: REAL VS PREDICCION
+    # ======================================
+
+    figura_predicciones = px.scatter(
+        predicciones,
+        x="Real",
+        y="Prediccion",
+        title="Valores reales vs predicciones",
+        labels={
+            "Real": "Unidades reales",
+            "Prediccion": "Unidades predichas",
+        },
+        opacity=0.7,
+    )
+
+    valor_minimo = min(
+        predicciones["Real"].min(),
+        predicciones["Prediccion"].min(),
+    )
+
+    valor_maximo = max(
+        predicciones["Real"].max(),
+        predicciones["Prediccion"].max(),
+    )
+
+    figura_predicciones.add_trace(
+        go.Scatter(
+            x=[valor_minimo, valor_maximo],
+            y=[valor_minimo, valor_maximo],
+            mode="lines",
+            name="Prediccion ideal",
+            line=dict(
+                color="#EF4444",
+                dash="dash",
+            ),
+        )
+    )
+
+    figura_predicciones.update_layout(
+        height=400,
+    )
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+
+        st.plotly_chart(
+            figura_r2,
+            use_container_width=True,
+        )
+
+    with col2:
+
+        st.plotly_chart(
+            figura_predicciones,
+            use_container_width=True,
+        )
+
+    # ======================================
+    # DETALLE DE PREDICCIONES
+    # ======================================
+
+    st.divider()
+
+    st.subheader("Resultados del conjunto de prueba")
+
+    st.dataframe(
+        predicciones.round(4),
+        use_container_width=True,
+        hide_index=True,
+    )
+
+    # ======================================
+    # DESCARGA DE ARCHIVOS
+    # ======================================
+
+    st.subheader("Descargar resultados")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+
         st.download_button(
-            label="Descargar métricas CSV",
+            label="Descargar metricas CSV",
             data=METRICS_PATH.read_bytes(),
             file_name="metricas_modelos.csv",
             mime="text/csv",
-            use_container_width=True
+            use_container_width=True,
         )
 
     with col2:
@@ -359,17 +444,42 @@ def mostrar_machine_learning():
             data=MODEL_PATH.read_bytes(),
             file_name="mejor_modelo.joblib",
             mime="application/octet-stream",
-            use_container_width=True
+            use_container_width=True,
         )
 
-    with st.expander(
-        "Información técnica del entrenamiento"
-    ):
+    # ======================================
+    # INFORMACION TECNICA
+    # ======================================
+
+    with st.expander("Informacion tecnica del modelo"):
 
         st.json(informacion)
 
-    st.caption(
-        "Los resultados corresponden a datos "
-        "sintéticos y no garantizan el mismo "
-        "rendimiento con ventas reales."
+    # ======================================
+    # INFORMACION DEL ENTORNO
+    # ======================================
+
+    with st.expander("Configuracion del entorno"):
+
+        st.write(
+            "Entrenamiento habilitado:",
+            ALLOW_MODEL_TRAINING,
+        )
+
+        st.write(
+            "Ruta del modelo:",
+            str(MODEL_PATH),
+        )
+
+        st.write(
+            "Modo de funcionamiento:",
+            "Entrenamiento e inferencia"
+            if ALLOW_MODEL_TRAINING
+            else "Solo inferencia",
+        )
+
+    st.warning(
+        "El modelo fue entrenado utilizando datos "
+        "sinteticos. Los resultados tienen fines "
+        "academicos y demostrativos."
     )
