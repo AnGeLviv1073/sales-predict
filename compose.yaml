@@ -1,0 +1,119 @@
+
+name: salespredict
+
+services:
+
+  # ========================================
+  # INICIALIZACION DE ALMACENAMIENTO
+  # ========================================
+
+  init-storage:
+
+    image: salespredict-frontend:1.0
+
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+
+    command:
+      - python
+      - /opt/init_storage.py
+
+    volumes:
+      - sales_data:/app/data
+      - sales_models:/app/models
+
+    restart: "no"
+
+    healthcheck:
+      disable: true
+
+    networks:
+      - sales_network
+
+
+  # ========================================
+  # BACKEND FASTAPI
+  # ========================================
+
+  api:
+
+    image: salespredict-api:1.0
+
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+
+    environment:
+      PYTHONUNBUFFERED: "1"
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    volumes:
+      - sales_models:/app/models:ro
+
+    depends_on:
+      init-storage:
+        condition: service_completed_successfully
+
+    restart: unless-stopped
+
+    networks:
+      - sales_network
+
+
+  # ========================================
+  # FRONTEND STREAMLIT
+  # ========================================
+
+  frontend:
+
+    image: salespredict-frontend:1.0
+
+    environment:
+      API_URL: http://api:8000
+      ALLOW_MODEL_TRAINING: "false"
+
+    ports:
+      - "127.0.0.1:8501:8501"
+
+    volumes:
+      - sales_data:/app/data
+      - sales_models:/app/models:ro
+
+    depends_on:
+      init-storage:
+        condition: service_completed_successfully
+
+      api:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+    networks:
+      - sales_network
+
+
+# ==========================================
+# RED INTERNA
+# ==========================================
+
+networks:
+
+  sales_network:
+    name: salespredict_network
+    driver: bridge
+
+
+# ==========================================
+# VOLUMENES PERSISTENTES
+# ==========================================
+
+volumes:
+
+  sales_data:
+    name: salespredict_data
+
+  sales_models:
+    name: salespredict_models
