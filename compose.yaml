@@ -1,0 +1,147 @@
+
+name: salespredict
+
+services:
+
+  # ========================================
+  # INICIALIZACION DE ALMACENAMIENTO
+  # ========================================
+
+  init-storage:
+
+    image: salespredict-frontend:1.0
+
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+
+    command:
+      - python
+      - /opt/init_storage.py
+
+    volumes:
+      - sales_data:/app/data
+      - sales_models:/app/models
+
+    restart: "no"
+
+    healthcheck:
+      disable: true
+
+    networks:
+      - sales_network
+
+
+  # ========================================
+  # BACKEND FASTAPI
+  # ========================================
+
+  api:
+
+    image: salespredict-api:1.0
+
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+
+    environment:
+      PYTHONUNBUFFERED: "1"
+
+    expose:
+      - "8000"
+
+    volumes:
+      - sales_models:/app/models:ro
+
+    depends_on:
+      init-storage:
+        condition: service_completed_successfully
+
+    deploy:
+      replicas: 2
+
+    restart: unless-stopped
+
+    networks:
+      - sales_network
+
+
+  # ========================================
+  # BALANCEADOR DE CARGA NGINX
+  # ========================================
+
+  proxy:
+
+    image: salespredict-nginx:1.0
+
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.nginx
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    depends_on:
+      api:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+    networks:
+      - sales_network
+
+
+  # ========================================
+  # FRONTEND STREAMLIT
+  # ========================================
+
+  frontend:
+
+    image: salespredict-frontend:1.0
+
+    environment:
+      API_URL: http://proxy:8000
+      ALLOW_MODEL_TRAINING: "false"
+
+    ports:
+      - "127.0.0.1:8501:8501"
+
+    volumes:
+      - sales_data:/app/data
+      - sales_models:/app/models:ro
+
+    depends_on:
+      init-storage:
+        condition: service_completed_successfully
+
+      proxy:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+    networks:
+      - sales_network
+
+
+# ==========================================
+# RED INTERNA
+# ==========================================
+
+networks:
+
+  sales_network:
+    name: salespredict_network
+    driver: bridge
+
+
+# ==========================================
+# VOLUMENES PERSISTENTES
+# ==========================================
+
+volumes:
+
+  sales_data:
+    name: salespredict_data
+
+  sales_models:
+    name: salespredict_models
