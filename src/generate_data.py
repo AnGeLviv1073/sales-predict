@@ -134,10 +134,65 @@ def generar_datos():
     return pd.DataFrame(registros)
 
 
+def introducir_errores(df):
+    """Introduce errores controlados para probar la limpieza."""
+
+    df = df.copy()
+
+    rng_errores = np.random.default_rng(SEED + 1)
+
+    indices = rng_errores.choice(
+        df.index,
+        size=80,
+        replace=False
+    )
+
+    # Valores nulos
+    df.loc[indices[0:15], "precio_unitario"] = np.nan
+    df.loc[indices[15:30], "sucursal"] = None
+
+    # Valores invalidos
+    df.loc[indices[30:40], "precio_unitario"] = -100
+    df.loc[indices[40:50], "unidades_vendidas"] = -5
+
+    # Fechas invalidas
+    df.loc[indices[50:60], "fecha"] = "fecha_invalida"
+
+    # Formatos inconsistentes
+    for indice in indices[60:80]:
+        categoria = df.loc[indice, "categoria"]
+
+        df.loc[indice, "categoria"] = (
+            "  " + categoria.upper() + "  "
+        )
+
+    # Agregar registros duplicados
+    duplicados = df.sample(
+        n=30,
+        random_state=SEED
+    )
+
+    df = pd.concat(
+        [df, duplicados],
+        ignore_index=True
+    )
+
+    # Mezclar el orden de los registros
+    df = df.sample(
+        frac=1,
+        random_state=SEED
+    ).reset_index(drop=True)
+
+    return df
+
+
+
+
 def main():
     RAW_DIR.mkdir(parents=True, exist_ok=True)
 
     df = generar_datos()
+    df = introducir_errores(df)
 
     ruta = RAW_DIR / "ventas_original.csv"
 
@@ -155,6 +210,7 @@ def main():
     print(f"Archivo generado: {ruta}")
     print("\nPrimeros cinco registros:")
     print(df.head().to_string(index=False))
+
 
 
 if __name__ == "__main__":
