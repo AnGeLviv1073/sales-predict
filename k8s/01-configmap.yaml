@@ -1,0 +1,13 @@
+
+apiVersion: v1
+kind: ConfigMap
+
+metadata:
+  name: salespredict-config
+  namespace: salespredict
+
+data:
+  API_URL: "http://salespredict-api:8000"
+  ALLOW_MODEL_TRAINING: "false"
+  PYTHONUNBUFFERED: "1"
+  PYTHONPATH: "/app"

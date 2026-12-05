@@ -1,0 +1,10 @@
+
+apiVersion: v1
+kind: Namespace
+
+metadata:
+  name: salespredict
+
+  labels:
+    app.kubernetes.io/name: salespredict
+    app.kubernetes.io/part-of: salespredict
